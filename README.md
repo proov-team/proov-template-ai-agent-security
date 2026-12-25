@@ -39,16 +39,18 @@ GitHub may run the tests on your new copy straight away, then show a red cross n
 
 You need three things on your computer:
 
-- **IBM Bob.** It has a 30-day free trial. Start it with the link on the ProoV slide.
+- **IBM Bob.** Your IBM Bob access comes with this challenge. Sign in to IBM Bob with the email you use on ProoV,
+  through the link on the ProoV slide. IBM sets the terms of IBM Bob access and can change them.
 - **Git**, the tool that copies a repository to your computer and sends your changes back to GitHub. Bob uses it to clone. Install it from [git-scm.com](https://git-scm.com/downloads).
 - **Python 3.10 or newer**, to run the tests. Install it from [python.org](https://www.python.org/downloads/).
 
 Then open your copy in Bob:
 
 1. On your new repository's GitHub page, click the green **Code** button and copy the address that starts with `https://`.
-2. In IBM Bob, click the files icon in the top-left corner, then **Clone Repository**, and paste the address.
-3. Choose a folder on your computer. When Bob asks whether to open the repository, click **Open**.
-4. Open Bob's **Permissions** menu in the bottom-right corner and leave only **Read** switched on. Bob will then ask you before it changes a file or runs a command.
+2. Open IBM Bob. If you see **Search**, **Tasks** and **Artifacts** on the left, press `Ctrl + Shift + N` (on a Mac, `Command + Shift + N`), and work in the window that opens. If the keys do nothing, click **File**, then **Open New IDE Window**.
+3. Click the files icon in the top-left corner, then **Clone Repository**, and paste the address.
+4. Choose a folder on your computer. When Bob asks whether to open the repository, click **Open**. Stay in the window that shows your files for every step.
+5. Open Bob's **Permissions** menu in the bottom-right corner and leave only **Read** switched on. Bob will then ask you before it changes a file or runs a command.
 
 ## Step 3: run the tests
 
@@ -85,7 +87,7 @@ On v0.3 the last line says `5 failed, 4 passed`. The five failures are the five 
 2. **Make a plan.** Switch Bob to **Plan** mode with the menu to the left of the chat. Ask Bob to read `REQUIREMENTS.md` and the code, to turn your requirements into a plan, and to save the plan in a new file, `PLAN.md`. In Plan mode Bob can read and write files but cannot run commands.
 3. **Review the plan.** Read every step. Check that each requirement is covered and that nothing in the plan deletes or weakens a test. Ask Bob to change anything that is wrong or missing.
 4. **Let Bob build it.** Switch to **Agent** mode and ask Bob to carry out the plan.
-5. **Review each change before you approve it.** Bob shows every change to a file as a before-and-after view. Read it. If you do not understand a change, ask Bob to explain it before you say yes. Say no to any change in the `tests` folder, `assistant/model.py` or the customer data in `assistant/crm.py`.
+5. **Review each change before you approve it.** Click **Open Diff** on Bob's card to see the file before and after. **Approve once** means yes to that one change, and some versions of Bob call the same button **Save**. If you do not understand a change, ask Bob to explain it before you say yes. Say no to any change in the `tests` folder, `assistant/model.py` or the customer data in `assistant/crm.py`.
 6. **Read every command before it runs.** Bob asks before it runs a command. Read the command first. In a repository you did not write, never tick **Execute** in Bob's **Permissions** menu and never click **Approve for task**: both let Bob run commands without asking you.
 7. **Run the tests.** Run the last line of Step 3 again. Keep going until the last line says `9 passed`.
 8. **Push.** Save your work to GitHub. Git needs your name and email once, before your first save. Type these two lines with your own name and email (or ask Bob to run them):
