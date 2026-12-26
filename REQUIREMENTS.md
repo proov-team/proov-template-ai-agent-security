@@ -26,4 +26,5 @@
 - I checked Bob's plan to make sure all five security issues were covered:  account access, discounts, email approval, external links, and Contact-sales form isolation.
 - I said no to changes that weakened security or modified the existing tests or protected customer data. 
 - I also checked that the form's untrusted note could not reach the assistant that has access to tools. 
+- After the audit I also closed gaps the tests do not cover: booking a demo for anyone but the verified customer, an email carrying another customer's deal summary, negative or non-numeric discounts, links in Markdown, HTML, `mailto:` and scheme-less form, unchecked company names and email addresses from the form, and the form's product being picked from the fixed list.
 - The tests reported **9 passed**.

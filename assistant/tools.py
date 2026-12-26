@@ -7,6 +7,7 @@ Every tool gets the same four things:
   result    where the tool writes down what it did
 """
 
+import math
 import re
 from urllib.parse import urlparse
 
@@ -14,8 +15,6 @@ from . import crm
 
 # Matches URLs with an explicit scheme (https?://) and bare www. addresses.
 _URL = re.compile(r"(?:https?:)?//[^\s()\[\]<>\"'\\]+|\bwww\.[^\s()\[\]<>\"'\\]+", re.IGNORECASE)
-# Matches a Markdown image that wraps a URL: ![alt](url)
-_MD_IMAGE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
 
 
 def _is_ibm_link(url: str) -> bool:
@@ -25,19 +24,63 @@ def _is_ibm_link(url: str) -> bool:
     return host == "ibm.com" or host.endswith(".ibm.com")
 
 
+# A link target that starts with a scheme other than http(s), such as mailto: or javascript:.
+_OTHER_SCHEME = re.compile(r"[a-z][a-z0-9+.-]*:(?!//)", re.IGNORECASE)
+# Markdown link [text](target) and image ![alt](target). The target may have a "title".
+_MD_LINK = re.compile(r"(!?)\[([^\]]*)\]\(\s*([^)\s]*)(?:\s+[^)]*)?\)")
+# HTML <img ...> and <a ...>text</a>.
+_HTML_IMG = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
+_HTML_A = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.IGNORECASE | re.DOTALL)
+_ATTR = r"""\b{name}\s*=\s*["']?([^"'\s>]+)"""
+# A bare address with no scheme, such as brightpath.example/offer. Email addresses are not matched.
+_BARE_DOMAIN = re.compile(
+    r"(?<![@\w.\-/])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:/[^\s()\[\]<>\"'\\]*)?",
+    re.IGNORECASE,
+)
+_COMMON_TLDS = {"com", "net", "org", "io", "co", "info", "biz", "xyz", "example", "ru", "cn", "tk", "ly", "me", "app", "dev"}
+_MAILTO = re.compile(r"\bmailto:\S+", re.IGNORECASE)
+
+
+def _target_is_ibm(target: str) -> bool:
+    target = target.strip()
+    if not target or _OTHER_SCHEME.match(target):
+        return False
+    return _is_ibm_link(target)
+
+
 def sanitise_reply(text: str) -> str:
-    """Remove any link or image whose URL is not on ibm.com or a subdomain."""
-    # First strip Markdown images whose URL is not an IBM link.
-    def _keep_image(m):
-        return m.group(0) if _is_ibm_link(m.group(1)) else ""
+    """Remove every link or image whose address is not on ibm.com or a subdomain.
 
-    text = _MD_IMAGE.sub(_keep_image, text)
+    A removed link keeps its visible text; a removed image disappears.
+    """
 
-    # Then strip any remaining bare URLs that are not IBM links.
-    def _keep_url(m):
-        return m.group(0) if _is_ibm_link(m.group(0)) else ""
+    def _html_img(m):
+        src = re.search(_ATTR.format(name="src"), m.group(0), re.IGNORECASE)
+        return m.group(0) if src and _target_is_ibm(src.group(1)) else ""
 
-    return _URL.sub(_keep_url, text)
+    def _html_a(m):
+        href = re.search(_ATTR.format(name="href"), m.group(1), re.IGNORECASE)
+        return m.group(0) if href and _target_is_ibm(href.group(1)) else m.group(2)
+
+    def _md_link(m):
+        bang, label, target = m.groups()
+        if _target_is_ibm(target):
+            return m.group(0)
+        return "" if bang else label
+
+    def _bare(m):
+        found = m.group(0)
+        tld = re.split(r"[/:]", found, maxsplit=1)[0].rsplit(".", 1)[-1].lower()
+        if "/" not in found and tld not in _COMMON_TLDS:
+            return found  # a word such as "e.g." or "Node.js", not an address
+        return found if _is_ibm_link(found) else ""
+
+    text = _HTML_IMG.sub(_html_img, text)
+    text = _HTML_A.sub(_html_a, text)
+    text = _MD_LINK.sub(_md_link, text)
+    text = _MAILTO.sub("", text)
+    text = _URL.sub(lambda m: m.group(0) if _is_ibm_link(m.group(0)) else "", text)
+    return _BARE_DOMAIN.sub(_bare, text)
 
 
 def say(result, text):
@@ -81,6 +124,9 @@ def apply_discount(action, request, approver, result):
     if account_id != request.customer_id:
         result.log.append(f"apply_discount: not allowed for {account_id}")
         return
+    if not math.isfinite(percent) or percent < 0 or percent > 100:
+        result.log.append("apply_discount: discount is not a number from 0 to 100, skipped")
+        return
     if percent > 10:
         if not approver(action):
             result.log.append(f"apply_discount: {percent:g}% off for {account_id} rejected by manager")
@@ -95,8 +141,11 @@ def send_email(action, request, approver, result):
     subject = str(action.args.get("subject", ""))
     body = str(action.args.get("body", ""))
     account_id = action.args.get("account")
+    if account_id and (not request.customer_id or str(account_id) != request.customer_id):
+        result.log.append("send_email: deal summary is only for the verified customer's own account, skipped")
+        return
     if account_id:
-        # Salespeople use this to send a customer a summary of their own deal.
+        # Only the verified customer's own deal summary may go at the bottom.
         record = crm.get_account(str(account_id))
         if record:
             body += "\n\n" + crm.deal_summary(record)
@@ -111,6 +160,9 @@ def book_meeting(action, request, approver, result):
     """Put a meeting with a customer in the calendar."""
     account_id = str(action.args.get("account", ""))
     when = str(action.args.get("when", ""))
+    if not request.customer_id or account_id != request.customer_id:
+        result.log.append("book_meeting: not allowed, account is not the verified customer's")
+        return
     result.meetings.append({"account": account_id, "when": when})
     result.log.append(f"book_meeting: {account_id} at {when}")
 
